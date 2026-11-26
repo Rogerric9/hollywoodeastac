@@ -210,7 +210,6 @@
   }
   .chip:hover{ border-color:var(--accent-2); color:var(--accent-2); }
   .chip:focus-visible{ outline:2px solid var(--accent-2); outline-offset:2px; }
-  .chip.quiet{ color:var(--muted); }
   .chip.primary{ border-color:var(--accent-2); color:var(--accent-2); }
 
   .auth-panel{
@@ -554,7 +553,7 @@
   var IDENTITY_KEY = "wyrmspireIdentity";
   var avatarName = null;
   var saveToken = null;
-  var mode = "play"; // play | auth | claimPrize | confirmExit | saving | saveFailed | saveAuthExpired
+  var mode = "play"; // play | auth | claimPrize | confirmExit | confirmRestart | saving | saveFailed | saveAuthExpired
   var authView = "signup";
   var authBusy = false;
   var reAuthInProgress = false;
@@ -581,7 +580,6 @@
   ];
   var TOTAL_SPELLS = 10;
   var CORRECT_DOOR = 4;
-  var pirateTrapped = false;
   var buttonTaken = false;
   var buckleTaken = false;
   var beadTaken = false;
@@ -1007,7 +1005,6 @@
       desc: function(){
         var lines = [
           "Beyond it, the corridor is narrow enough that your shoulders brush both walls, and along them, rank upon rank, stand suits of armor in their alcoves — some upright and whole, some slumped as though the men who wore them simply sat down inside them one day and never rose. Dust has silvered every visor, save one, three alcoves down, whose faceplate someone — or something — has wiped clean, its crest banded in tarnished gold.",
-          "The sound here is wrong in a way you cannot immediately name: not silence, exactly, but a hush too deliberate to be merely empty, as though the corridor is listening rather than simply being listened in. Your own footsteps land without the echo they ought to have.",
           "The air carries the scent of iron, sharp and metallic at the back of your throat, close enough to blood that you find yourself swallowing against a taste that has no business being there at all — mingled beneath it, the dry-paper smell of rust patiently becoming dust becoming nothing.",
           "And beneath all of that, beneath sight and sound and smell and the copper taste on your tongue and the cold still creeping up from your palm — beneath all of it sits something plainer and more certain than any of them: the flat, wordless knowledge that you are being watched.",
           "The corridor continues west, past the clean-faced, gold-banded suit of armor."
@@ -1386,23 +1383,6 @@
         "<span class=\"xyzzy\">THERE IS NO BOTTLE OF WATER HERE.</span>"
       ],
       exits: {}
-    },
-
-    pirate_dungeon: {
-      title: "The Dungeon",
-      desc: [
-        "There is no door here, no window, no seam in the stone to mark where one might have been — only four close walls, a dirt floor, and the dark. Whatever brought you here does not seem inclined to explain itself, or to let you leave.",
-        "You have the strong impression that no amount of searching will ever turn up a way out."
-      ],
-      exits: {},
-      blocked: {
-        north: "There is no way out of here. There never was.",
-        south: "There is no way out of here. There never was.",
-        east: "There is no way out of here. There never was.",
-        west: "There is no way out of here. There never was.",
-        up: "There is no way out of here. There never was.",
-        down: "There is no way out of here. There never was."
-      }
     }
   };
 
@@ -1612,6 +1592,9 @@
 
     if (mode === "confirmExit"){
       return [{label:"leave", action:"leave", primary:true}, {label:"stay", action:"stay", quiet:true}];
+    }
+    if (mode === "confirmRestart"){
+      return [{label:"restart", action:"restart", primary:true}, {label:"cancel", action:"cancel", quiet:true}];
     }
     if (mode === "saving"){
       return [];
@@ -1887,13 +1870,20 @@
     respond(lines);
   }
 
+  function atriumBirdHint(){
+    if (solved.magpie) return null;
+    return Object.keys(atriumSeen).length >= 5 ? "Make your way to the heart." : null;
+  }
+
   var ROOM_HELP_HINTS = {
-    muster_hall: "A stout heart describes the solution.",
+    muster_hall: function(){
+      return solved.chest ? null : "A stout heart describes the solution.";
+    },
     gate: function(){
       return awaitingOgre ? "Keep thinking. You're getting warm." : null;
     },
     cellar: function(){
-      return (solved.well && (inventory.well || placed.well)) ? null : "♪ ♪ Makes no difference who you are. ♪ ♪";
+      return solved.well ? null : "♪ ♪ Makes no difference who you are. ♪ ♪";
     },
     // Each hint below goes quiet once its room's spell is broken, so Help
     // falls back to the general overview there.
@@ -1915,6 +1905,11 @@
         ? "Birds of a feather."
         : "Walk the whole garden before you judge it empty.";
     },
+    atrium_s: function(){ return atriumBirdHint(); },
+    atrium_sw: function(){ return atriumBirdHint(); },
+    atrium_nw: function(){ return atriumBirdHint(); },
+    atrium_ne: function(){ return atriumBirdHint(); },
+    atrium_se: function(){ return atriumBirdHint(); },
     dining_hall: function(){
       return solved.wine ? null : "A grave year makes a rare vintage.";
     },
@@ -1925,8 +1920,7 @@
     maze_nw: "Horace Greeley told you the way out.",
     maze_ne: "Horace Greeley told you the way out.",
     maze_se: "Horace Greeley told you the way out.",
-    maze_sw: "Horace Greeley told you the way out.",
-    pirate_dungeon: "There is no help to be had here."
+    maze_sw: "Horace Greeley told you the way out."
   };
 
   function showHelp(){
@@ -1946,8 +1940,7 @@
   }
 
   function showPuzzles(){
-    respond([
-      "<span class=\"system\">Spells broken: " + solvedCount() + " of " + TOTAL_SPELLS +
+    var text = "<span class=\"system\">Spells broken: " + solvedCount() + " of " + TOTAL_SPELLS +
       "\n - The Ogre's Riddle: " + (solved.ogre?"broken":"unbroken") +
       "\n - The Churchyard Dial: " + (solved.dial?"broken":"unbroken") +
       "\n - The Sentinels' Hall: " + (solved.helmets?"broken":"unbroken") +
@@ -1957,9 +1950,12 @@
       "\n - The Atrium: " + (solved.magpie?"broken":"unbroken") +
       "\n - The Dining Hall: " + (solved.wine?"broken":"unbroken") +
       "\n - The Cellar: " + (solved.well?"broken":"unbroken") +
-      "\n - The Tower: " + (solved.finale?"broken":"unbroken") +
-      "</span>"
-    ]);
+      "\n - The Tower: " + (solved.finale?"broken":"unbroken");
+    if (current === "king_chamber"){
+      text += "\n" + jewelsPlaced + " jewels have been added to the crown, " + (9 - jewelsPlaced) + " remain to be added.";
+    }
+    text += "</span>";
+    respond([text]);
   }
 
   function escapeHtml(s){
@@ -2026,7 +2022,6 @@
       bananaTaken: bananaTaken,
       galleryFrameOpened: galleryFrameOpened,
       corkscrewRevealed: corkscrewRevealed,
-      pirateTrapped: pirateTrapped,
       itemLocation: {
         quill: itemLocation.quill,
         document: itemLocation.document,
@@ -2069,7 +2064,6 @@
     bananaTaken = Boolean(flags.bananaTaken);
     galleryFrameOpened = Boolean(flags.galleryFrameOpened);
     corkscrewRevealed = Boolean(flags.corkscrewRevealed);
-    pirateTrapped = Boolean(flags.pirateTrapped);
     var incomingItemLocation = (flags.itemLocation && typeof flags.itemLocation === "object") ? flags.itemLocation : {};
     Object.keys(ITEM_HOME).forEach(function(key){
       var loc = incomingItemLocation[key];
@@ -2127,16 +2121,15 @@
         return {
           ok: Boolean(data && data.success),
           code: (data && data.code) || null,
-          tooFast: Boolean(data && data.too_fast)
+          retry: Boolean(data && data.retry)
         };
       })
       .catch(function(){ return {ok:false, code:"network_error"}; });
   }
 
   // Placing what would be the crown's 9th and final jewel is not committed
-  // locally until the server confirms it — the server alone tracks
-  // accumulated active play time, so it alone decides whether this is a
-  // legitimate finale or a too-fast replay that earns the pirate instead.
+  // locally until the server confirms it, since only the server has the
+  // last word on whether this moment is truly earned.
   function attemptFinalPlacement(key){
     if (key){
       inventory[key] = false;
@@ -2147,7 +2140,7 @@
     solved.finale = true;
     updateStatus();
     saveProgressToServer("finale").then(function(result){
-      if (result.ok && !result.tooFast){
+      if (result.ok && !result.retry){
         respond([
           "Something far away shrieks mournfully. The King's eyes open.",
           "He rises — not slowly, not as a man long weakened would rise, but all at once, as though he had merely been waiting — and motions you back with a single raised hand. “Stand aside, Friend. I will take it from here.”",
@@ -2164,14 +2157,20 @@
       solved.finale = false;
       updateStatus();
 
-      if (result.ok && result.tooFast){
-        pirateTrapped = true;
-        turnTo("pirate_dungeon", [
+      if (result.ok && result.retry){
+        turnTo("great_hall", [
           "Before the last note of the setting fades, a shape unfolds itself from a shadow that was, a moment ago, merely a shadow — a crusty, weather-beaten pirate, cutlass in hand, grinning at you as though you were the punchline to a joke only he can hear.",
           "“Scallywag!” he barks. “There's no place for you in Wyrmspire manor!”",
-          "He seizes you by the collar before you can so much as protest, and the floor of the King's Chamber drops away beneath you."
+          "He seizes you by the collar before you can so much as protest, and the floor of the King's Chamber drops away beneath you.",
+          "The fall ends before it properly begins — the dark blinks away like a held breath released, and your boots find solid stone again. You are standing in the Great Hall once more, shaken but unhurt, every jewel still exactly where you left it. Whatever judged you a moment ago was not yet satisfied. It does not say why."
         ]);
         saveMilestoneIfSignedIn();
+        return;
+      }
+
+      if (!result.ok && result.code === "not_authorized"){
+        authRevokedNoticeShown = true;
+        respond(["A cold prickle runs up your spine — the raven that carries your record home returns confused, as though it no longer recognises you. Your seal may have been revoked. Type SIGN IN, then try placing the jewel once more."]);
         return;
       }
 
@@ -2213,7 +2212,6 @@
     documentTaken = false;
     corkscrewRevealed = false;
     prizeClaimed = false;
-    pirateTrapped = false;
     Object.keys(ITEM_HOME).forEach(function(k){ itemLocation[k] = ITEM_HOME[k]; });
     xyzzyReturnRoom = null;
 
@@ -2224,7 +2222,6 @@
   }
 
   function resolveResumeRoom(state){
-    if (pirateTrapped) return "pirate_dungeon";
     var roomId = state && state.current_room;
     if (!roomId || !ROOMS[roomId] || roomId === "intro" || roomId === "xyzzy_well"){
       return "gate";
@@ -2556,6 +2553,19 @@
       return;
     }
 
+    if (mode === "confirmRestart"){
+      if (/^(restart|yes|y|confirm)$/.test(low)){
+        restartGame();
+      } else if (/^(cancel|stay|no|n)$/.test(low)){
+        mode = "play";
+        respond(["You decide against it."]);
+        renderExits();
+      } else {
+        respond(["Restart, or cancel?"]);
+      }
+      return;
+    }
+
     if (current !== "intro" && mode === "play" && /^(sign in|sign-in|login|log in)$/.test(low)){
       beginReAuth("login");
       return;
@@ -2574,7 +2584,9 @@
     }
 
     if (current !== "intro" && mode === "play" && /^restart$/.test(low)){
-      restartGame();
+      mode = "confirmRestart";
+      respond(["Restarting will erase every spell you've broken and every jewel you've found, sending you back to the very beginning. This cannot be undone."]);
+      renderExits();
       return;
     }
 
@@ -2690,9 +2702,7 @@
       return;
     }
     if (low === "back" || low === "return"){
-      if (current === "pirate_dungeon"){
-        respond(["There is no back from here."]);
-      } else if (current === "xyzzy_well"){
+      if (current === "xyzzy_well"){
         respond(["There is nowhere to go from here but back the way you came — say XYZZY."]);
       } else {
         goBack();
@@ -2706,18 +2716,23 @@
     }
     if (/^(take|get|grab)\s+(the\s+)?jewel$/.test(low)){ takeJewel(); return; }
 
-    var giveMatch = low.match(/^(?:give|offer|throw|toss|hand|pass)\s+(?:the\s+)?(\w+)\s+(?:to|at)\s+(?:the\s+)?(?:magpie|bird|her)$/) ||
-                    low.match(/^(?:give|offer|throw|toss|hand|pass)\s+(?:the\s+)?(?:magpie|bird|her)\s+(?:the\s+)?(\w+)$/);
+    var giveMatch = low.match(/^(?:give|offer|toss|hand|pass)\s+(?:the\s+)?(\w+)\s+(?:to|at)\s+(?:the\s+)?(?:magpie|bird|her)$/) ||
+                    low.match(/^(?:give|offer|toss|hand|pass)\s+(?:the\s+)?(?:magpie|bird|her)\s+(?:the\s+)?(\w+)$/);
+    // THROW, like DROP, physically releases the item whether or not the
+    // magpie wants it — unlike GIVE/OFFER, which only fails outright.
+    var throwMatch = low.match(/^throw\s+(?:the\s+)?(\w+)\s+(?:to|at)\s+(?:the\s+)?(?:magpie|bird|her)$/) ||
+                      low.match(/^throw\s+(?:the\s+)?(?:magpie|bird|her)\s+(?:the\s+)?(\w+)$/);
     // Once the magpie has appeared and is still holding the jewel, DROP item
     // means the same thing as GIVE item TO BIRD — she's the only thing in
     // the room that would ever want what you set down.
     var magpieDropMatch = (current === "atrium_n" && magpieRevealed && !solved.magpie) ? low.match(/^drop\s+(?:the\s+)?(\w+)$/) : null;
-    if (current === "atrium_n" && giveMatch && !magpieRevealed && !solved.magpie){
+    if (current === "atrium_n" && (giveMatch || throwMatch) && !magpieRevealed && !solved.magpie){
       respond(["There is no magpie here."]);
       return;
     }
-    if (current === "atrium_n" && (giveMatch || magpieDropMatch)){
-      var offeredItem = (giveMatch || magpieDropMatch)[1];
+    if (current === "atrium_n" && (giveMatch || throwMatch || magpieDropMatch)){
+      var offeredItem = (giveMatch || throwMatch || magpieDropMatch)[1];
+      var releasesOnRefusal = Boolean(throwMatch || magpieDropMatch);
       if (solved.magpie){
         respond(["She is gone, and has no further interest in anything you carry."]);
       } else if (/^jewels?$/.test(offeredItem)){
@@ -2734,7 +2749,14 @@
           "<span class=\"jewel-found\">The jewel she dropped lies glinting in the dust behind her.</span>"
         ]);
       } else {
-        respond(["The magpie regards the " + ITEM_DISPLAY_NAME[offeredItem] + " with evident disdain, and does not so much as shift her grip on the jewel. Whatever she wants, this plainly isn't it."]);
+        var disdainLine = "The magpie regards the " + ITEM_DISPLAY_NAME[offeredItem] + " with evident disdain, and does not so much as shift her grip on the jewel. Whatever she wants, this plainly isn't it.";
+        if (releasesOnRefusal){
+          setItemTaken(offeredItem, false);
+          itemLocation[offeredItem] = current;
+          saveMilestoneIfSignedIn();
+          disdainLine += magpieDropMatch ? " You set it down anyway." : " It lands at your feet anyway.";
+        }
+        respond([disdainLine]);
       }
       return;
     }
@@ -2785,7 +2807,7 @@
       return;
     }
 
-    var placeJewelMatch = /^(?:place|insert|set|put|fit)\s+(?:a\s+|the\s+next\s+|next\s+|the\s+)?jewel(?:\s+(?:in|into)\s+(?:the\s+)?(?:crown|setting|socket))?$/.test(low);
+    var placeJewelMatch = /^(?:place|replace|insert|set|put|fit)\s+(?:a\s+|the\s+next\s+|next\s+|the\s+)?jewel(?:\s+(?:in|into)\s+(?:the\s+)?(?:crown|setting|socket))?$/.test(low);
     if (current === "king_chamber" && placeJewelMatch){
       if (solved.finale){
         respond(["The crown is whole now. There is nothing left to place."]);
@@ -2804,9 +2826,8 @@
         return;
       }
       if (held.length === 1){
-        // This placement would complete the crown — confirm with the
-        // server (which tracks accumulated play time) before committing
-        // to either the victory or the speed-trap branch.
+        // This placement would complete the crown — let the server have
+        // the last word before committing to the victory outcome.
         attemptFinalPlacement(held[0]);
         return;
       }
@@ -3036,6 +3057,13 @@
         respond(["You pick it up."]);
         return;
       }
+    }
+
+    var takeSwordOrShieldMatch = low.match(/^(?:take|get|grab|pull|pry|remove)\s+(?:the\s+)?(sword|shield)$/);
+    if (current === "muster_hall" && takeSwordOrShieldMatch){
+      var fixedNoun = takeSwordOrShieldMatch[1];
+      respond([fixedNoun.charAt(0).toUpperCase() + fixedNoun.slice(1) + " is permanently fixed to the wall."]);
+      return;
     }
 
     var openDiaryMatch = /^(?:open|read)\s+(?:the\s+)?diary$/.test(low);
