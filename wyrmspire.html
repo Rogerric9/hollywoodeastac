@@ -6,6 +6,7 @@
 <title>Wyrmspire Hall | Hollywood East Autographs &amp; Collectibles</title>
 <meta name="description" content="A text-adventure game from Hollywood East Autographs &amp; Collectibles. Break ten spells, gather nine jewels, and restore the King of Wyrmspire Hall.">
 <link rel="canonical" href="https://hollywoodeastac.com/wyrmspire.html">
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onWyrmspireTurnstileLoad" async defer></script>
 <style>
   :root{
     --bg:#100c0a;
@@ -454,6 +455,7 @@
       </label>
       <label class="auth-remember"><input type="checkbox" name="remember" checked /> Remember me on this device</label>
       <label class="auth-remember age-confirm"><input type="checkbox" name="age_confirm" required /> <span>I am 13 or older, and I agree to the <a href="wyrmspire-rules.html" target="_blank" rel="noopener">Official Rules</a>. (Players under 18 need a parent's or guardian's permission.)</span></label>
+      <div id="signupTurnstile"></div>
       <button type="submit">Sign the rolls</button>
       <p class="auth-switch">Returning traveller? <a href="#" data-auth-view="login">Sign in</a></p>
     </form>
@@ -550,6 +552,8 @@
   var API_BASE = (location.hostname === "hollywoodeastac.com")
     ? "https://hollywood-east-checkout.steve-kanski.workers.dev"
     : "https://hollywood-east-checkout-test.steve-kanski.workers.dev";
+  var TURNSTILE_SITEKEY = "0x4AAAAAAGUeU5kr76M0TQR6";
+  var signupTurnstileWidgetId = null;
   var IDENTITY_KEY = "wyrmspireIdentity";
   var avatarName = null;
   var saveToken = null;
@@ -1458,6 +1462,17 @@
     forgotName: document.getElementById("forgotNameForm"),
     forgotPassword: document.getElementById("forgotPasswordForm"),
     resetPassword: document.getElementById("resetPasswordForm")
+  };
+
+  // Explicit render (rather than the auto cf-turnstile class) so we can hold
+  // the widget ID and reset it after each attempt — tokens are single-use,
+  // and this form stays on screen after a failed signup.
+  window.onWyrmspireTurnstileLoad = function(){
+    if (typeof turnstile === "undefined") return;
+    signupTurnstileWidgetId = turnstile.render("#signupTurnstile", {
+      sitekey: TURNSTILE_SITEKEY,
+      action: "signup"
+    });
   };
 
   function paragraphize(lines){
@@ -3379,6 +3394,7 @@
       case "weak_password": return "Choose a password of at least 8 characters that isn't easy to guess.";
       case "invalid_credentials": return "Name or password not recognised.";
       case "rate_limited": return "Too many attempts. Wait a moment and try again.";
+      case "captcha_failed": return "That verification check didn't go through. Please try again.";
       case "invalid_or_expired_token": return "That link is invalid or has expired. Request a new one.";
       case "network_error": return "The herald's ledger cannot be reached just now. Try again shortly.";
       default: return "Something has gone amiss. Try again shortly.";
@@ -3427,9 +3443,21 @@
       return;
     }
 
+    var turnstileToken = (signupTurnstileWidgetId !== null && window.turnstile)
+      ? turnstile.getResponse(signupTurnstileWidgetId)
+      : "";
+    if (!turnstileToken){
+      authMessageEl.textContent = "Please complete the verification check, then try again.";
+      return;
+    }
+
     setAuthBusy(true, "The herald dips his quill...");
-    postWyrmspire("/wyrmspire-signup", {avatar_name:name, email:email, password:password}).then(function(result){
+    postWyrmspire("/wyrmspire-signup", {avatar_name:name, email:email, password:password, turnstile_token:turnstileToken}).then(function(result){
       setAuthBusy(false);
+      // Tokens are single-use — always reset so a retry gets a fresh one.
+      if (signupTurnstileWidgetId !== null && window.turnstile){
+        turnstile.reset(signupTurnstileWidgetId);
+      }
       if (result.ok){
         applyAuthSuccess(result.data, remember, ["The herald inscribes <strong>" + escapeHtml(result.data.avatar_name) + "</strong> upon the rolls, and waves you through."]);
       } else {
