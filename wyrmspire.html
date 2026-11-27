@@ -2276,6 +2276,7 @@
     authBusy = false;
     authPanel.hidden = false;
     form.hidden = true;
+    form.style.display = "none";
     Object.keys(AUTH_FORMS).forEach(function(key){
       AUTH_FORMS[key].hidden = (key !== view);
     });
@@ -2290,6 +2291,7 @@
   function hideAuthPanel(){
     authPanel.hidden = true;
     form.hidden = false;
+    form.style.display = "";
     authMessageEl.textContent = "";
   }
 
