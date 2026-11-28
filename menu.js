@@ -25,6 +25,12 @@
     ? specialtyMenuLink.closest(".specialty-menu")
     : null;
 
+  const gamesMenuLink = document.getElementById("games-menu-link");
+
+  const gamesMenu = gamesMenuLink
+    ? gamesMenuLink.closest(".games-menu")
+    : null;
+
   function enableTouchOpenMenu(menuLink, menu) {
     if (!menuLink || !menu) {
       return;
@@ -197,6 +203,7 @@ function buildCollectibleCategoryMenu() {
   enableTouchOpenMenu(catalogMenuLink, catalogMenu);
   enableTouchOpenMenu(collectiblesMenuLink, collectiblesMenu);
   enableTouchOpenMenu(specialtyMenuLink, specialtyMenu);
+  enableTouchOpenMenu(gamesMenuLink, gamesMenu);
 
   updateMenuCartCount();
   buildAutographCategoryMenu();

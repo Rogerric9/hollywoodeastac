@@ -98,7 +98,8 @@ nav a:hover {
 
 .catalog-menu,
 .collectibles-menu,
-.specialty-menu {
+.specialty-menu,
+.games-menu {
   position: relative;
   display: inline-block;
 }
@@ -134,7 +135,9 @@ nav a:hover {
 .collectibles-menu:hover .category-dropdown,
 .collectibles-menu.open .category-dropdown,
 .specialty-menu:hover .category-dropdown,
-.specialty-menu.open .category-dropdown {
+.specialty-menu.open .category-dropdown,
+.games-menu:hover .category-dropdown,
+.games-menu.open .category-dropdown {
   display: block;
 }
 /* Catalog shopping-cart display */
