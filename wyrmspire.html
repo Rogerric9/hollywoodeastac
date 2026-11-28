@@ -557,7 +557,7 @@
   var IDENTITY_KEY = "wyrmspireIdentity";
   var avatarName = null;
   var saveToken = null;
-  var mode = "play"; // play | auth | claimPrize | confirmExit | confirmRestart | saving | saveFailed | saveAuthExpired
+  var mode = "play";
   var authView = "signup";
   var authBusy = false;
   var reAuthInProgress = false;
@@ -696,18 +696,12 @@
     }
   }
 
-  // Some items can't be seen/taken until a precondition is met, regardless
-  // of where they're currently located (the diary's recess must be opened;
-  // the corkscrew must be found by rummaging the drawer).
   function isItemRevealed(key){
     if (key === "diary") return galleryFrameOpened;
     if (key === "corkscrew") return corkscrewRevealed;
     return true;
   }
 
-  // Ambient "X lies here" reminder for an item that was dropped somewhere
-  // other than its original home room (the home room describes it with its
-  // own richer sentence instead, gated the same way).
   function itemReminderLines(){
     var lines = [];
     Object.keys(ITEM_HOME).forEach(function(key){
@@ -746,7 +740,7 @@
     var body = DIARY_PAGES[idx].map(function(p){ return "<p>" + p + "</p>"; }).join("");
     return "<div class=\"diary-page\">" + body + "<span class=\"diary-meta\">— page " + (idx+1) + " of " + DIARY_PAGES.length + " —</span></div>";
   }
-  var visited = []; // history stack of room ids, "intro" included
+  var visited = [];
   var current = "intro";
   var xyzzyReturnRoom = null;
 
@@ -1242,7 +1236,6 @@
           "The garden's growth presses closest here, as though every path in this tangle bent, eventually, toward this one spot. At its center stands the oldest tree you have yet seen in this place, vast and gnarled, its upper branches lost somewhere above in the grey."
         ];
         if (solved.magpie){
-          // nothing further to add here once she's gone
         } else if (Object.keys(atriumSeen).length >= 5){
           lines.push("Perched now on a low, half-collapsed trellis near the tree's roots — closer than she has let you come anywhere else in this garden — a magpie watches you with open, unhurried interest, the jewel you have come seeking held fast in her beak, glinting each time she tilts her head. She does not fly off. She does not look away. She watches you the way a merchant watches a customer who has not yet named a price.");
         } else {
@@ -1390,8 +1383,6 @@
     }
   };
 
-  // Testing aid: typing a location's exact name (case-insensitive, no
-  // fuzzy matching) teleports there directly.
   var LOCATION_NAMES = {
     "wyrmspire hall": "intro",
     "gates of wyrmspire hall": "gate",
@@ -1424,7 +1415,6 @@
     "the kings chamber": "king_chamber",
     "the treasure room": "treasure_room"
   };
-  // Allow dropping a leading "the " (e.g. "churchyard" as well as "the churchyard").
   Object.keys(LOCATION_NAMES).forEach(function(name){
     if (name.indexOf("the ") === 0){
       var short = name.slice(4);
@@ -1464,9 +1454,6 @@
     resetPassword: document.getElementById("resetPasswordForm")
   };
 
-  // Explicit render (rather than the auto cf-turnstile class) so we can hold
-  // the widget ID and reset it after each attempt — tokens are single-use,
-  // and this form stays on screen after a failed signup.
   window.onWyrmspireTurnstileLoad = function(){
     if (typeof turnstile === "undefined") return;
     signupTurnstileWidgetId = turnstile.render("#signupTurnstile", {
@@ -1539,7 +1526,6 @@
     saveMilestoneIfSignedIn();
   }
 
-  // Render a room's page without touching history (used for back/look).
   function renderRoom(roomId, extraLinesBefore, extraLinesAfter, skipJewelReminder){
     current = roomId;
     var room = ROOMS[roomId];
@@ -1557,20 +1543,18 @@
     pageResponses.innerHTML = "";
 
     leaf.classList.remove("turning");
-    void leaf.offsetWidth; // restart animation
+    void leaf.offsetWidth;
     leaf.classList.add("turning");
 
     pageEl.scrollTop = 0;
     renderExits();
   }
 
-  // Turn to a new page (full room replace) and record it in history.
   function turnTo(roomId, extraLinesBefore, extraLinesAfter, skipJewelReminder){
     visited.push(roomId);
     renderRoom(roomId, extraLinesBefore, extraLinesAfter, skipJewelReminder);
   }
 
-  // Return to the previous page in history without growing it.
   function goBack(){
     if (visited.length > 2){
       visited.pop();
@@ -1581,7 +1565,6 @@
     }
   }
 
-  // Add a response within the CURRENT page (examine results, riddle text, wrong guesses, help, etc.)
   function respond(lines){
     var block = document.createElement("div");
     block.className = "response-block";
@@ -1641,7 +1624,7 @@
       list.push({label:"down", action:"down"});
     }
 
-    if (visited.length > 2){ // more than intro + current
+    if (visited.length > 2){
       list.push({label:"back", action:"back", quiet:true});
     }
     list.push({label:"look", action:"look", quiet:true});
@@ -1664,8 +1647,6 @@
     });
   }
 
-  // If the noun was already mentioned in this room's own description, surface
-  // the sentence that mentioned it instead of claiming there's nothing there.
   function describedElsewhere(noun){
     var room = ROOMS[current];
     if (!room.desc) return null;
@@ -1701,9 +1682,6 @@
         }
       }
     }
-    // Recognized EXAMINE-style command, but nothing special defined for this
-    // noun — if the room's own description already mentioned it, repeat that
-    // instead of claiming there's nothing there.
     var already = describedElsewhere(noun);
     respond([already || "Nothing interesting here."]);
     return true;
@@ -1849,8 +1827,6 @@
     return key;
   }
 
-  // If this room's jewel was revealed but never taken, keep mentioning it
-  // in the room description so the player can come back for it later.
   function jewelReminderLines(){
     var key = jewelKeyHere();
     if (key && !inventory[key]){
@@ -1900,8 +1876,6 @@
     cellar: function(){
       return solved.well ? null : "♪ ♪ Makes no difference who you are. ♪ ♪";
     },
-    // Each hint below goes quiet once its room's spell is broken, so Help
-    // falls back to the general overview there.
     churchyard: function(){
       return solved.dial ? null : "The nameless dead keep the combination.";
     },
@@ -1939,8 +1913,6 @@
   };
 
   function showHelp(){
-    // In a room with its own hint, Help gives only that hint. Elsewhere it
-    // gives the general overview and the list of commands.
     var roomHint = ROOM_HELP_HINTS[current];
     if (typeof roomHint === "function") roomHint = roomHint();
     if (roomHint){
@@ -2142,9 +2114,6 @@
       .catch(function(){ return {ok:false, code:"network_error"}; });
   }
 
-  // Placing what would be the crown's 9th and final jewel is not committed
-  // locally until the server confirms it, since only the server has the
-  // last word on whether this moment is truly earned.
   function attemptFinalPlacement(key){
     if (key){
       inventory[key] = false;
@@ -2197,10 +2166,6 @@
     keys.forEach(function(k){ target[k] = Boolean(source && source[k]); });
   }
 
-  // Testing aid: wipe all in-memory progress and items back to their starting
-  // state and return to the Gate, as if the game had just begun. Does not
-  // touch the server — a saved account's progress can never be un-solved
-  // there by design, so this is a client-side-only replay tool.
   function restartGame(){
     Object.keys(solved).forEach(function(k){ solved[k] = false; });
     Object.keys(inventory).forEach(function(k){ inventory[k] = false; });
@@ -2301,8 +2266,6 @@
       pageEl.hidden = true;
       prizeClaimPanel.hidden = false;
       form.hidden = true;
-      // form#inputBar's display:flex rule overrides the hidden attribute, so
-      // hide the command box, Send button and chip row explicitly.
       form.style.display = "none";
       exitsRow.style.display = "none";
       prizeClaimMessageEl.textContent = "";
@@ -2311,14 +2274,10 @@
     }
   }
 
-  // The prize list comes from the server: at most five prizes, in the
-  // owner's chosen order. A prize that runs out drops off and the next
-  // one moves up, so the list is fetched fresh each time it's shown.
   var prizeChoices = [];
   var prizeChoiceListEl = document.getElementById("prizeChoiceList");
   var prizeClaimSubmit = prizeClaimForm.querySelector("button[type=submit]");
 
-  // Prizes ship within the US only (50 states plus DC).
   [
     ["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],["CA","California"],
     ["CO","Colorado"],["CT","Connecticut"],["DE","Delaware"],["DC","District of Columbia"],
@@ -2607,12 +2566,6 @@
       return;
     }
 
-    // Testing aid: instantly mark everything solved and jump to the
-    // Treasure Room, as if the finale had just been reached — lets the
-    // CLAIM PRIZE prompt/button be checked without playing through the
-    // whole game or the real play-time gate. Purely client-side, like
-    // RESTART: never saved to the server, so it can't mark a real
-    // completion or let a prize actually be claimed.
     if (current !== "intro" && mode === "play" && /^stevewins$/.test(low)){
       Object.keys(solved).forEach(function(k){ solved[k] = true; });
       Object.keys(placed).forEach(function(k){ placed[k] = true; });
@@ -2735,13 +2688,8 @@
 
     var giveMatch = low.match(/^(?:give|offer|toss|hand|pass)\s+(?:the\s+)?(\w+)\s+(?:to|at)\s+(?:the\s+)?(?:magpie|bird|her)$/) ||
                     low.match(/^(?:give|offer|toss|hand|pass)\s+(?:the\s+)?(?:magpie|bird|her)\s+(?:the\s+)?(\w+)$/);
-    // THROW, like DROP, physically releases the item whether or not the
-    // magpie wants it — unlike GIVE/OFFER, which only fails outright.
     var throwMatch = low.match(/^throw\s+(?:the\s+)?(\w+)\s+(?:to|at)\s+(?:the\s+)?(?:magpie|bird|her)$/) ||
                       low.match(/^throw\s+(?:the\s+)?(?:magpie|bird|her)\s+(?:the\s+)?(\w+)$/);
-    // Once the magpie has appeared and is still holding the jewel, DROP item
-    // means the same thing as GIVE item TO BIRD — she's the only thing in
-    // the room that would ever want what you set down.
     var magpieDropMatch = (current === "atrium_n" && magpieRevealed && !solved.magpie) ? low.match(/^drop\s+(?:the\s+)?(\w+)$/) : null;
     if (current === "atrium_n" && (giveMatch || throwMatch) && !magpieRevealed && !solved.magpie){
       respond(["There is no magpie here."]);
@@ -2833,9 +2781,6 @@
       var held = jewelKeysHeld();
       if (held.length === 0){
         if (jewelsPlaced === 9){
-          // The crown is physically complete but the server never
-          // confirmed it (likely a dropped connection) — retry the
-          // confirmation rather than dead-ending the player here.
           attemptFinalPlacement(null);
           return;
         }
@@ -2843,8 +2788,6 @@
         return;
       }
       if (held.length === 1){
-        // This placement would complete the crown — let the server have
-        // the last word before committing to the victory outcome.
         attemptFinalPlacement(held[0]);
         return;
       }
@@ -2891,7 +2834,6 @@
       return;
     }
 
-    // Taking a bottle needs no tools; only opening it needs the corkscrew.
     var takeBottleMatch = low.match(/^(?:take|get|grab|pick\s+up|remove|pull)\s+(?:the\s+)?(?:bottle|wine)(?:\s+(?:from\s+)?(?:of\s+)?(\d{3,4}))?(?:\s+bottle)?$/) ||
                           low.match(/^(?:take|get|grab|pick\s+up|remove|pull)\s+(?:the\s+)?(\d{3,4})(?:\s+(?:bottle|wine|vintage))?$/);
     if (current === "dining_hall" && takeBottleMatch){
@@ -2929,8 +2871,6 @@
       return;
     }
 
-    // "search drawer", "open the drawer", "look in the flatware drawer",
-    // "rummage through the forks", "dig through the cutlery"...
     var rummageMatch =
       /^(?:rummage|search|open|pull\s+open|check|look|peer|dig|root|sort|go|feel|reach)(?:\s+(?:through|in|inside|into|around\s+in))?\s+(?:the\s+)?(?:utensils?|flatware|silverware|cutlery)?\s*drawer$/.test(low) ||
       /^(?:rummage|search|dig|root|sort|go|look|feel|poke)(?:\s+(?:through|in|among|around\s+in))?\s+(?:the\s+)?(?:flatware|utensils|silverware|cutlery|forks|knives|forks\s+and\s+knives)$/.test(low);
@@ -3095,9 +3035,7 @@
       return;
     }
 
-    // Next page: "next page", "turn the page", "read the next page", "read page", "next"...
     var turnPageMatch = /^(?:(?:turn|flip)(?:\s+to)?\s+(?:the\s+)?(?:next\s+)?page|(?:read\s+)?(?:the\s+)?next(?:\s+page)?|read\s+(?:the\s+)?page|continue(?:\s+reading)?|keep\s+reading)$/.test(low);
-    // A specific page: "page 2", "read page 2", "turn to page two", "read diary page 3"...
     var gotoPageMatch = low.match(/^(?:(?:read|turn\s+to|flip\s+to|go\s+to|open\s+to|skip\s+to)\s+)?(?:the\s+)?(?:diary\s+)?page\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/);
     if (gotoPageMatch && !/^\d+$/.test(gotoPageMatch[1])){
       gotoPageMatch[1] = String(["one","two","three","four","five","six","seven","eight","nine","ten"].indexOf(gotoPageMatch[1]) + 1);
@@ -3156,7 +3094,6 @@
       if (chosenDoor < 1 || chosenDoor > 8){
         respond(["There is no door numbered that here."]);
       } else if (chosenDoor === CORRECT_DOOR && solved.mirrors){
-        // Already found: just pass through again, no second spell or jewel.
         turnTo("furnace_room", ["You push through, and the warm glass gives like water, as it did before."]);
       } else if (chosenDoor === CORRECT_DOOR){
         solved.mirrors = true;
@@ -3244,7 +3181,6 @@
 
     if (tryExamine(raw)) return;
 
-    // movement
     var dirWord = null;
     var goMatch = low.match(/^(?:go\s+)?(n|north|s|south|e|east|w|west|u|up|d|down|in|enter|out|exit|leave)$/);
     var enterGateMatch = /^(enter gate|through gate|open gate|go through gate)$/.test(low);
@@ -3285,8 +3221,6 @@
         }
         return;
       }
-      // The true mirror door links the Hall of Mirrors (north) and the
-      // Furnace Room (south) both ways, but only once it has been found.
       if (current === "furnace_room" && dirWord === "south"){
         turnTo("mirror_hall", ["The warm glass gives the way it did before, like water rather than glass, and you are back among the mirrors."]);
         return;
@@ -3341,21 +3275,18 @@
       return;
     }
 
-    // riddle answer fallback
     if (current === "gate" && awaitingOgre){
       if (/\bfire\b/i.test(low)){ ogreSolved(); }
       else { ogreWrong(); }
       return;
     }
 
-    // "wish for what?" follow-up answer fallback
     if (current === "cellar" && awaitingWish){
       awaitingWish = false;
       grantWishIfValid(raw);
       return;
     }
 
-    // "which one?" follow-up color fallback for the sentinels' hall visors
     var bareVisorColorMatch = low.match(/^(?:the\s+)?(red|blue|green|yellow|black|gold)(?:\s+visor)?$/);
     if (current === "sentinels_hall" && awaitingVisorColor && bareVisorColorMatch){
       awaitingVisorColor = false;
@@ -3363,7 +3294,6 @@
       return;
     }
 
-    // bare single-word guess fallback for the muster hall's chest dial
     if (current === "muster_hall" && !solved.chest && /^[a-z]+$/.test(low)){
       if (low === "courage"){ chestSolved(); }
       else { chestWrong(); }
@@ -3456,7 +3386,6 @@
     setAuthBusy(true, "The herald dips his quill...");
     postWyrmspire("/wyrmspire-signup", {avatar_name:name, email:email, password:password, turnstile_token:turnstileToken}).then(function(result){
       setAuthBusy(false);
-      // Tokens are single-use — always reset so a retry gets a fresh one.
       if (signupTurnstileWidgetId !== null && window.turnstile){
         turnstile.reset(signupTurnstileWidgetId);
       }
@@ -3590,7 +3519,6 @@
     });
   });
 
-  // boot: show the intro page (or jump straight to a password reset, if we arrived via a reset link)
   var resetHashMatch = location.hash.match(/^#reset=([A-Za-z0-9_-]{20,64})$/);
   if (resetHashMatch){
     pendingResetToken = resetHashMatch[1];
