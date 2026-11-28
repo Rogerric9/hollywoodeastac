@@ -554,6 +554,7 @@
     : "https://hollywood-east-checkout-test.steve-kanski.workers.dev";
   var TURNSTILE_SITEKEY = "0x4AAAAAAGUeU5kr76M0TQR6";
   var signupTurnstileWidgetId = null;
+  var turnstileLoadFailed = false;
   var IDENTITY_KEY = "wyrmspireIdentity";
   var avatarName = null;
   var saveToken = null;
@@ -583,7 +584,12 @@
     "Grief overwhelms you. “You have already lost yourself,” something tells you, though you cannot say what."
   ];
   var TOTAL_SPELLS = 10;
-  var CORRECT_DOOR = 4;
+  function obscured(b64){ return atob(b64); }
+  var CORRECT_DOOR = Number(obscured("NA=="));
+  var DIAL_ANSWER = obscured("MTM0Nw==");
+  var CHEST_ANSWER = obscured("Q09VUkFHRQ==");
+  var OGRE_ANSWER = obscured("ZmlyZQ==");
+  var DOCUMENT_ANSWER = obscured("dGhlb2RyaWMgYXNoZ3JhdmU=");
   var buttonTaken = false;
   var buckleTaken = false;
   var beadTaken = false;
@@ -827,7 +833,7 @@
         ],
         "dial|door": function(){
           return solved.dial
-            ? ["The dial rests at 1347. The chapel door stands as you left it — open."]
+            ? ["The dial rests at " + DIAL_ANSWER + ". The chapel door stands as you left it — open."]
             : ["A dial of corroded iron, its numerals worn nearly past legibility, plainly awaiting a particular numerical combination."];
         }
       }
@@ -1164,7 +1170,7 @@
             saveMilestoneIfSignedIn();
           }
           return solved.document
-            ? ["The document now bears a name in full: THEODRIC ASHGRAVE, signed beside the blank line that waited so long for it. The drawer it opened stands empty at your knee."]
+            ? ["The document now bears a name in full: " + DOCUMENT_ANSWER.toUpperCase() + ", signed beside the blank line that waited so long for it. The drawer it opened stands empty at your knee."]
             : [
                 "You unroll the document with care it may not deserve, given how little of it the damp has spared. What survives reads, in the stiff, overlong language such things are always written in:",
                 "<blockquote>“DECLARATION AND DEED OF ROOM DESIGN, made and entered upon the completion of this gallery, and witnessing that the whole of its design, construction, and furnishing was undertaken at the sole direction and expense of the undersigned, to whom all credit and ownership of the same is hereby and permanently assigned.”</blockquote>",
@@ -1235,11 +1241,12 @@
         var lines = [
           "The garden's growth presses closest here, as though every path in this tangle bent, eventually, toward this one spot. At its center stands the oldest tree you have yet seen in this place, vast and gnarled, its upper branches lost somewhere above in the grey."
         ];
-        if (solved.magpie){
-        } else if (Object.keys(atriumSeen).length >= 5){
-          lines.push("Perched now on a low, half-collapsed trellis near the tree's roots — closer than she has let you come anywhere else in this garden — a magpie watches you with open, unhurried interest, the jewel you have come seeking held fast in her beak, glinting each time she tilts her head. She does not fly off. She does not look away. She watches you the way a merchant watches a customer who has not yet named a price.");
-        } else {
-          lines.push("High in those branches, that same quick, watching shape stirs again — closer now than it has been anywhere else in the garden, though still too far above to make out clearly.");
+        if (!solved.magpie){
+          if (Object.keys(atriumSeen).length >= 5){
+            lines.push("Perched now on a low, half-collapsed trellis near the tree's roots — closer than she has let you come anywhere else in this garden — a magpie watches you with open, unhurried interest, the jewel you have come seeking held fast in her beak, glinting each time she tilts her head. She does not fly off. She does not look away. She watches you the way a merchant watches a customer who has not yet named a price.");
+          } else {
+            lines.push("High in those branches, that same quick, watching shape stirs again — closer now than it has been anywhere else in the garden, though still too far above to make out clearly.");
+          }
         }
         return lines;
       },
@@ -1461,6 +1468,15 @@
       action: "signup"
     });
   };
+
+  setTimeout(function(){
+    if (signupTurnstileWidgetId !== null || typeof turnstile !== "undefined") return;
+    turnstileLoadFailed = true;
+    var box = document.getElementById("signupTurnstile");
+    if (box){
+      box.innerHTML = "<p class=\"auth-hint\">The verification check couldn't load. If you're using an ad blocker or strict privacy setting, please disable it for this site and reload the page.</p>";
+    }
+  }, 8000);
 
   function paragraphize(lines){
     return lines.map(function(l){
@@ -2003,7 +2019,7 @@
       spoonTaken: spoonTaken,
       coinTaken: coinTaken,
       corkscrewTaken: corkscrewTaken,
-      bottleTaken: heldBottleYear === 1347,
+      bottleTaken: heldBottleYear === Number(DIAL_ANSWER),
       wineOpened: wineOpened,
       diaryTaken: diaryTaken,
       bananaTaken: bananaTaken,
@@ -2045,7 +2061,7 @@
     spoonTaken = Boolean(flags.spoonTaken);
     coinTaken = Boolean(flags.coinTaken);
     corkscrewTaken = Boolean(flags.corkscrewTaken);
-    heldBottleYear = flags.bottleTaken ? 1347 : null;
+    heldBottleYear = flags.bottleTaken ? Number(DIAL_ANSWER) : null;
     wineOpened = Boolean(flags.wineOpened);
     diaryTaken = Boolean(flags.diaryTaken);
     bananaTaken = Boolean(flags.bananaTaken);
@@ -2655,7 +2671,7 @@
       if (spoonTaken) extras.push("<span class=\"item-spoon\">a spoon</span>");
       if (coinTaken) extras.push("<span class=\"item-coin\">a coin</span>");
       if (corkscrewTaken) extras.push("<span class=\"item-corkscrew\">a corkscrew</span>");
-      if (heldBottleYear === 1347) extras.push("<span class=\"item-wine\">" + (wineOpened ? "an uncorked bottle of wine" : "a bottle of wine") + "</span>");
+      if (heldBottleYear === Number(DIAL_ANSWER)) extras.push("<span class=\"item-wine\">" + (wineOpened ? "an uncorked bottle of wine" : "a bottle of wine") + "</span>");
       if (diaryTaken) extras.push("<span class=\"item-diary\">a diary</span>");
       if (bananaTaken) extras.push("<span class=\"item-banana\">a banana</span>");
       var invLine;
@@ -2825,8 +2841,8 @@
       var examYear = examineBottleMatch[1];
       if (!examYear){
         respond(["“There are vintages here from every year since 1050. Which year are you interested in?”"]);
-      } else if (examYear === "1347"){
-        heldBottleYear = 1347;
+      } else if (examYear === DIAL_ANSWER){
+        heldBottleYear = Number(DIAL_ANSWER);
         respond(["As you remove the bottle from the shelf, it emits a tiny tinkling sound."]);
       } else {
         respond([WINE_FLAVOR_LINES[Math.floor(Math.random() * WINE_FLAVOR_LINES.length)]]);
@@ -2840,13 +2856,13 @@
       var takeYear = takeBottleMatch[1] || (heldBottleYear ? String(heldBottleYear) : null);
       if (!takeYear){
         respond(["“There are vintages here from every year since 1050. Which year are you interested in?”"]);
-      } else if (takeYear !== "1347"){
+      } else if (takeYear !== DIAL_ANSWER){
         respond(["You draw the " + takeYear + " from the rack, find nothing remarkable about it, and slide it back into place."]);
-      } else if (heldBottleYear === 1347){
+      } else if (heldBottleYear === Number(DIAL_ANSWER)){
         respond([wineOpened ? "You already have it, uncorked and waiting." : "You already have it."]);
       } else {
-        heldBottleYear = 1347;
-        respond(["You draw the 1347 from the rack. As it comes free, something inside it gives a tiny tinkling sound."]);
+        heldBottleYear = Number(DIAL_ANSWER);
+        respond(["You draw the " + DIAL_ANSWER + " from the rack. As it comes free, something inside it gives a tiny tinkling sound."]);
       }
       return;
     }
@@ -2857,7 +2873,7 @@
       var actYear = bottleActionMatch[1] || (heldBottleYear ? String(heldBottleYear) : null);
       if (!actYear){
         respond(["Which bottle do you mean?"]);
-      } else if (actYear !== "1347"){
+      } else if (actYear !== DIAL_ANSWER){
         respond(["Nothing there."]);
       } else if (!corkscrewTaken){
         respond(["“With what?”"]);
@@ -3117,7 +3133,7 @@
     var dialMatch = low.match(/^(?:turn|set|dial|enter|configure|move)\D*(\d{3,4})/);
     if (current === "churchyard" && dialMatch){
       var yr = dialMatch[1];
-      if (yr === "1347" && !solved.dial){ dialSolved(); }
+      if (yr === DIAL_ANSWER && !solved.dial){ dialSolved(); }
       else if (solved.dial){ respond(["The door already stands open."]); }
       else { dialWrong(); }
       return;
@@ -3155,7 +3171,7 @@
     if (current === "muster_hall" && chestMatch){
       var chestWord = chestMatch[1].toUpperCase();
       if (solved.chest){ respond(["The chest already stands open."]); }
-      else if (chestWord === "COURAGE"){ chestSolved(); }
+      else if (chestWord === CHEST_ANSWER){ chestSolved(); }
       else { chestWrong(); }
       return;
     }
@@ -3171,7 +3187,7 @@
         respond(["The document already bears its name. There is nothing more to write."]);
       } else if (writtenName === "theodric"){
         respond(["“THEODRIC who?”"]);
-      } else if (writtenName === "theodric ashgrave"){
+      } else if (writtenName === DOCUMENT_ANSWER){
         documentSolved();
       } else {
         documentWrong();
@@ -3276,7 +3292,7 @@
     }
 
     if (current === "gate" && awaitingOgre){
-      if (/\bfire\b/i.test(low)){ ogreSolved(); }
+      if (new RegExp("\\b" + OGRE_ANSWER + "\\b", "i").test(low)){ ogreSolved(); }
       else { ogreWrong(); }
       return;
     }
@@ -3295,7 +3311,7 @@
     }
 
     if (current === "muster_hall" && !solved.chest && /^[a-z]+$/.test(low)){
-      if (low === "courage"){ chestSolved(); }
+      if (low === CHEST_ANSWER.toLowerCase()){ chestSolved(); }
       else { chestWrong(); }
       return;
     }
@@ -3379,7 +3395,9 @@
       ? turnstile.getResponse(signupTurnstileWidgetId)
       : "";
     if (!turnstileToken){
-      authMessageEl.textContent = "Please complete the verification check, then try again.";
+      authMessageEl.textContent = turnstileLoadFailed
+        ? "The verification check couldn't load, possibly due to an ad blocker or privacy setting. Please disable it for this site and reload the page."
+        : "Please complete the verification check, then try again.";
       return;
     }
 
